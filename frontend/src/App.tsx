@@ -9,10 +9,15 @@ import { EvaluationPage } from './pages/EvaluationPage'
 import { FavoritesPage } from './pages/FavoritesPage'
 import { HomePage } from './pages/HomePage'
 import { SearchPage } from './pages/SearchPage'
+import { apiRequest } from './services/api'
 
 const routeFromPath = () => {
   const path = window.location.pathname
-  if (path.startsWith('/destinasi/')) return { page: 'detail', id: path.split('/').pop() || '' }
+
+  if (path.startsWith('/destinasi/')) {
+    return { page: 'detail', id: path.split('/').pop() || '' }
+  }
+
   if (path === '/pencarian') return { page: 'search', id: '' }
   if (path === '/evaluasi') return { page: 'evaluation', id: '' }
   if (path === '/favorit') return { page: 'favorites', id: '' }
@@ -20,79 +25,169 @@ const routeFromPath = () => {
   if (path === '/masuk') return { page: 'login', id: '' }
   if (path === '/daftar') return { page: 'register', id: '' }
   if (path === '/akun') return { page: 'account', id: '' }
+
   return { page: 'home', id: '' }
 }
 
 export default function App() {
   const engine = useMemo(() => new IndolensIR(destinations), [])
+
   const [route, setRoute] = useState(routeFromPath)
-  const [user, setUser] = useState<string | null>(() => localStorage.getItem('indolens-user'))
-  const [userEmail, setUserEmail] = useState<string | null>(() =>
-    localStorage.getItem('indolens-user-email'),
-  )
-  const [favorites, setFavorites] = useState<number[]>(() => {
-    const email = localStorage.getItem('indolens-user-email')
-    return email ? JSON.parse(localStorage.getItem(`indolens-favorites:${email}`) || '[]') : []
-  })
+
+  const [user, setUser] = useState<string | null>(null)
+  const [userEmail, setUserEmail] = useState<string | null>(null)
+
+  const [favorites, setFavorites] = useState<number[]>([])
   const [loginPrompt, setLoginPrompt] = useState(false)
 
+  // Mengambil favorites dari Backend 2
+  const loadFavorites = async () => {
+    try {
+      const result = await apiRequest('/api/favorites')
+
+      const favoriteIds = result.favorites.map(
+        (item: { destinationId: string }) =>
+          Number(item.destinationId),
+      )
+
+      setFavorites(favoriteIds)
+    } catch (error) {
+      console.error('Gagal mengambil favorites:', error)
+    }
+  }
+
+  // Memeriksa token dan memulihkan session saat aplikasi dibuka
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+
+    if (!token) return
+
+    let active = true
+
+    const loadSession = async () => {
+      try {
+        const result = await apiRequest('/api/users/me')
+
+        if (!active) return
+
+        setUser(result.user.name)
+        setUserEmail(result.user.email)
+
+        await loadFavorites()
+      } catch (error) {
+        console.error('Session tidak valid:', error)
+
+        if (active) {
+          localStorage.removeItem('token')
+          setUser(null)
+          setUserEmail(null)
+          setFavorites([])
+        }
+      }
+    }
+
+    loadSession()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // Mengatur browser back dan forward
   useEffect(() => {
     const onPop = () => setRoute(routeFromPath())
+
     window.addEventListener('popstate', onPop)
+
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  useEffect(() => {
-    if (userEmail) {
-      localStorage.setItem(`indolens-favorites:${userEmail}`, JSON.stringify(favorites))
-    }
-  }, [favorites, userEmail])
-
+  // Navigasi halaman
   const navigate = (path: string) => {
     window.history.pushState({}, '', path)
     setRoute(routeFromPath())
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const toggleFavorite = (id: number) => {
-    if (!user) return setLoginPrompt(true)
-    setFavorites((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    )
-  }
-
+  // Login atau register berhasil
   const auth = (account: Account) => {
-    localStorage.setItem('indolens-user', account.name)
-    localStorage.setItem('indolens-user-email', account.email)
     setUser(account.name)
     setUserEmail(account.email)
-    setFavorites(JSON.parse(localStorage.getItem(`indolens-favorites:${account.email}`) || '[]'))
+
     navigate('/')
+
+    loadFavorites()
   }
 
+  // Logout
   const logout = () => {
-    localStorage.removeItem('indolens-user')
-    localStorage.removeItem('indolens-user-email')
+    localStorage.removeItem('token')
+
     setUser(null)
     setUserEmail(null)
     setFavorites([])
+
     navigate('/masuk')
   }
 
-  const updateProfile = (account: Account) => {
-    const accounts: Account[] = JSON.parse(localStorage.getItem('indolens-accounts') || '[]')
-    localStorage.setItem(
-      'indolens-accounts',
-      JSON.stringify(accounts.map((item) => (item.email === userEmail ? account : item))),
-    )
-    if (userEmail && userEmail !== account.email) {
-      localStorage.setItem(`indolens-favorites:${account.email}`, JSON.stringify(favorites))
-      localStorage.removeItem(`indolens-favorites:${userEmail}`)
+  // Menambah atau menghapus favorites melalui Backend 2
+  const toggleFavorite = async (id: number) => {
+    if (!user) {
+      setLoginPrompt(true)
+      return
     }
-    localStorage.setItem('indolens-user', account.name)
-    localStorage.setItem('indolens-user-email', account.email)
-    setUser(account.name)
-    setUserEmail(account.email)
+
+    const isFavorite = favorites.includes(id)
+
+    try {
+      if (isFavorite) {
+        await apiRequest(`/api/favorites/${id}`, {
+          method: 'DELETE',
+        })
+
+        setFavorites((current) =>
+          current.filter((item) => item !== id),
+        )
+      } else {
+        await apiRequest('/api/favorites', {
+          method: 'POST',
+          body: JSON.stringify({
+            destinationId: id,
+          }),
+        })
+
+        setFavorites((current) =>
+          current.includes(id) ? current : [...current, id],
+        )
+      }
+    } catch (error) {
+      console.error('Gagal mengubah favorites:', error)
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Gagal memperbarui wishlist.',
+      )
+    }
+  }
+
+  // Update profile melalui Backend 2
+  const updateProfile = async (account: Account) => {
+    try {
+      const result = await apiRequest('/api/users/me', {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: account.name,
+          province: account.province || '',
+          bio: account.bio || '',
+        }),
+      })
+
+      setUser(result.user.name)
+      setUserEmail(result.user.email)
+    } catch (error) {
+      console.error('Gagal memperbarui profile:', error)
+      throw error
+    }
   }
 
   const page =
@@ -157,8 +252,11 @@ export default function App() {
         user={user}
         favoriteCount={favorites.length}
       />
+
       {page}
+
       <Footer navigate={navigate} />
+
       {loginPrompt && (
         <AuthModal
           close={() => setLoginPrompt(false)}

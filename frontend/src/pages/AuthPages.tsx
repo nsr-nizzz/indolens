@@ -1,11 +1,12 @@
 import { FormEvent, ReactNode, useState } from 'react'
 import { Icon } from '../components/Icons'
 import { PROVINCES } from '../data/destinations'
+import { apiRequest } from '../services/api'
 
 export interface Account {
   name: string
   email: string
-  password: string
+  password?: string
   province?: string
   bio?: string
 }
@@ -63,26 +64,43 @@ export function LoginPage({
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!/\S+@\S+\.\S+/.test(email)) return setError('Masukkan alamat email yang valid.')
-    if (password.length < 8) return setError('Password minimal 8 karakter.')
-    const accounts: Account[] = JSON.parse(localStorage.getItem('indolens-accounts') || '[]')
-    const account = accounts.find(
-      (item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password,
-    )
-    if (!account) {
-      return setError('Email atau password tidak sesuai. Silakan daftar atau gunakan Akun Demo.')
-    }
-    auth(account)
-  }
 
-  const loginDemo = () => {
-    const accounts: Account[] = JSON.parse(localStorage.getItem('indolens-accounts') || '[]')
-    if (!accounts.some((item) => item.email === DEMO_ACCOUNT.email)) {
-      localStorage.setItem('indolens-accounts', JSON.stringify([...accounts, DEMO_ACCOUNT]))
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      return setError('Masukkan alamat email yang valid.')
     }
-    auth(DEMO_ACCOUNT)
+
+    if (password.length < 8) {
+      return setError('Password minimal 8 karakter.')
+    }
+
+    try {
+      const result = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      })
+
+      localStorage.setItem('token', result.token)
+
+      auth({
+        name: result.user.name,
+        email: result.user.email,
+        province: result.user.province || '',
+        bio: result.user.bio || '',
+      })
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Login gagal. Silakan coba lagi.',
+      )
+    }
   }
 
   return (
@@ -118,9 +136,6 @@ export function LoginPage({
         <button className="primary-btn full" type="submit">
           Masuk
         </button>
-        <button type="button" className="secondary-btn full" onClick={loginDemo}>
-          Masuk Cepat dengan Akun Demo (demo@indolens.id)
-        </button>
         <p className="auth-switch">
           Belum punya akun?{' '}
           <button type="button" onClick={() => navigate('/daftar')}>
@@ -150,26 +165,55 @@ export function RegisterPage({
 
   const update = (key: string, value: string | boolean) => setForm({ ...form, [key]: value })
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim()) return setError('Nama lengkap wajib diisi.')
-    if (!/\S+@\S+\.\S+/.test(form.email)) return setError('Masukkan alamat email yang valid.')
-    if (form.password.length < 8) return setError('Password minimal 8 karakter.')
-    if (form.password !== form.confirm) return setError('Password dan konfirmasi harus sama.')
-    if (!form.agree) return setError('Setujui ketentuan penggunaan untuk melanjutkan.')
+    setError('')
 
-    const accounts: Account[] = JSON.parse(localStorage.getItem('indolens-accounts') || '[]')
-    if (accounts.some((item) => item.email.toLowerCase() === form.email.toLowerCase())) {
-      return setError('Email sudah terdaftar. Silakan masuk.')
+    if (!form.name.trim()) {
+      return setError('Nama lengkap wajib diisi.')
     }
 
-    const account: Account = {
-      name: form.name.trim(),
-      email: form.email.trim(),
-      password: form.password,
+    if (!/\S+@\S+\.\S+/.test(form.email)) {
+      return setError('Masukkan alamat email yang valid.')
     }
-    localStorage.setItem('indolens-accounts', JSON.stringify([...accounts, account]))
-    auth(account)
+
+    if (form.password.length < 8) {
+      return setError('Password minimal 8 karakter.')
+    }
+
+    if (form.password !== form.confirm) {
+      return setError('Password dan konfirmasi harus sama.')
+    }
+
+    if (!form.agree) {
+      return setError('Setujui ketentuan penggunaan untuk melanjutkan.')
+    }
+
+    try {
+      const result = await apiRequest('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+        }),
+      })
+
+      localStorage.setItem('token', result.token)
+
+      auth({
+        name: result.user.name,
+        email: result.user.email,
+        province: result.user.province || '',
+        bio: result.user.bio || '',
+      })
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Registrasi gagal. Silakan coba lagi.',
+      )
+    }
   }
 
   return (
@@ -299,7 +343,7 @@ export function AccountPage({
               <input
                 type="email"
                 value={form.email}
-                onChange={(e) => update('email', e.target.value)}
+                readOnly
               />
             </label>
           </div>
