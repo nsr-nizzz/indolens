@@ -12,7 +12,7 @@ const profileSchema = z.object({
 export async function getProfile(req: AuthRequest, res: Response) {
   try {
     const user = await prisma.user.findUnique({
-      where: { id: req.userId },
+      where: { id: req.userId! },
       select: {
         id: true,
         name: true,
@@ -46,7 +46,7 @@ export async function updateProfile(req: AuthRequest, res: Response) {
     }
 
     const user = await prisma.user.update({
-      where: { id: req.userId },
+      where: { id: req.userId! },
       data: parsed.data,
       select: {
         id: true,
