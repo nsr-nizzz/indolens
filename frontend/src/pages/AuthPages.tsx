@@ -1,4 +1,4 @@
-import { FormEvent, ReactNode, useState } from 'react'
+import { FormEvent, ReactNode, useEffect, useState } from 'react'
 import { Icon } from '../components/Icons'
 import { PROVINCES } from '../data/destinations'
 import { apiRequest } from '../services/api'
@@ -162,6 +162,8 @@ export function RegisterPage({
     agree: false,
   })
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
 
   const update = (key: string, value: string | boolean) => setForm({ ...form, [key]: value })
 
@@ -239,21 +241,40 @@ export function RegisterPage({
         <div className="form-grid">
           <label>
             Password
-            <input
-              type="password"
-              value={form.password}
-              onChange={(e) => update('password', e.target.value)}
-              placeholder="Minimal 8 karakter"
-            />
+            <div className="password-field">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={form.password}
+                onChange={(e) => update('password', e.target.value)}
+                placeholder="Minimal 8 karakter"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              >
+                <Icon name="eye" size={18} />
+              </button>
+            </div>
           </label>
+
           <label>
             Konfirmasi password
-            <input
-              type="password"
-              value={form.confirm}
-              onChange={(e) => update('confirm', e.target.value)}
-              placeholder="Ulangi password"
-            />
+            <div className="password-field">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                value={form.confirm}
+                onChange={(e) => update('confirm', e.target.value)}
+                placeholder="Ulangi password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(!showConfirm)}
+                aria-label={showConfirm ? 'Sembunyikan password' : 'Tampilkan password'}
+              >
+                <Icon name="eye" size={18} />
+              </button>
+            </div>
           </label>
         </div>
         <label className="checkbox">
@@ -290,31 +311,86 @@ export function AccountPage({
   navigate: (path: string) => void
   user: string
   email: string
-  updateProfile: (account: Account) => void
+  updateProfile: (account: Account) => Promise<void>
   logout: () => void
   favorites: number[]
 }) {
-  const accounts: Account[] = JSON.parse(localStorage.getItem('indolens-accounts') || '[]')
-  const existing = accounts.find((item) => item.email === email) || {
+  const [form, setForm] = useState<Account>({
     name: user,
     email,
-    password: '',
-  }
-  const [form, setForm] = useState(existing)
+    province: '',
+    bio: '',
+  })
   const [saved, setSaved] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const update = (key: keyof Account, value: string) => setForm({ ...form, [key]: value })
-  const submit = (e: FormEvent) => {
+  // Mengambil data profil terbaru dari database
+  useEffect(() => {
+    let active = true
+
+    const loadProfile = async () => {
+      try {
+        const result = await apiRequest('/api/users/me')
+
+        if (!active) return
+
+        setForm({
+          name: result.user.name || '',
+          email: result.user.email || '',
+          province: result.user.province || '',
+          bio: result.user.bio || '',
+        })
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengambil data profil.',
+          )
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadProfile()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const update = (key: keyof Account, value: string) => {
+    setForm((current) => ({
+      ...current,
+      [key]: value,
+    }))
+  }
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    updateProfile(form)
-    setSaved(true)
-    window.setTimeout(() => setSaved(false), 2200)
+    setError('')
+    setSaved(false)
+
+    try {
+      await updateProfile(form)
+      setSaved(true)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan perubahan profil.',
+      )
+    }
   }
 
   return (
     <main className="account-page">
       <aside className="account-sidebar">
-        <div className="account-avatar">{user.charAt(0).toUpperCase()}</div>
+        <div className="account-avatar">
+          {user.charAt(0).toUpperCase()}
+        </div>
         <h2>{user}</h2>
         <p>{email}</p>
         <nav>
@@ -322,56 +398,80 @@ export function AccountPage({
           <button onClick={() => navigate('/favorit')}>
             Wishlist <span>{favorites.length}</span>
           </button>
-          <button onClick={() => navigate('/pencarian')}>Pencarian</button>
+          <button onClick={() => navigate('/pencarian')}>
+            Pencarian
+          </button>
         </nav>
         <button className="logout-btn" onClick={logout}>
           Keluar dari akun
         </button>
       </aside>
+
       <section className="account-content">
         <span className="eyebrow">Akun saya</span>
         <h1>Ubah Profil</h1>
         <p>Kelola informasi profil dan preferensi akun Indolens.</p>
-        <form className="profile-form" onSubmit={submit}>
-          <div className="form-grid">
+
+        {loading ? (
+          <p>Memuat data profil...</p>
+        ) : (
+          <form className="profile-form" onSubmit={submit}>
+            <div className="form-grid">
+              <label>
+                Nama lengkap
+                <input
+                  value={form.name}
+                  onChange={(e) => update('name', e.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={form.email}
+                  readOnly
+                />
+              </label>
+            </div>
+
             <label>
-              Nama lengkap
-              <input value={form.name} onChange={(e) => update('name', e.target.value)} />
+              Provinsi
+              <select
+                value={form.province || ''}
+                onChange={(e) => update('province', e.target.value)}
+              >
+                <option value="">Pilih provinsi</option>
+                {PROVINCES.map((province) => (
+                  <option key={province} value={province}>
+                    {province}
+                  </option>
+                ))}
+              </select>
             </label>
+
             <label>
-              Email
-              <input
-                type="email"
-                value={form.email}
-                readOnly
+              Bio singkat
+              <textarea
+                value={form.bio || ''}
+                onChange={(e) => update('bio', e.target.value)}
+                placeholder="Ceritakan minat perjalananmu..."
               />
             </label>
-          </div>
-          <label>
-            Provinsi
-            <select
-              value={form.province || ''}
-              onChange={(e) => update('province', e.target.value)}
-            >
-              <option value="">Pilih provinsi</option>
-              {PROVINCES.map((province) => (
-                <option key={province}>{province}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Bio singkat
-            <textarea
-              value={form.bio || ''}
-              onChange={(e) => update('bio', e.target.value)}
-              placeholder="Ceritakan minat perjalananmu..."
-            />
-          </label>
-          {saved && <p className="success-message">Perubahan profil berhasil disimpan.</p>}
-          <button className="primary-btn" type="submit">
-            Simpan Perubahan
-          </button>
-        </form>
+
+            {error && <p className="form-error">{error}</p>}
+            {saved && (
+              <p className="success-message">
+                Perubahan profil berhasil disimpan.
+              </p>
+            )}
+
+            <button className="primary-btn" type="submit">
+              Simpan Perubahan
+            </button>
+          </form>
+        )}
       </section>
     </main>
   )

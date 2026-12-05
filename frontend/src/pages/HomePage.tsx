@@ -69,8 +69,7 @@ export function HomePage({
             <em>Indonesia</em>
           </h1>
           <p>
-            Jelajahi {destinations.length} destinasi Nusantara dari dataset{' '}
-            <code>LorthGyu/indonesian-tourism</code> dengan Boolean Retrieval &amp; Vector Space
+            Jelajahi {destinations.length} destinasi Nusantara dengan Boolean Retrieval &amp; Vector Space
             Model.
           </p>
         </div>
