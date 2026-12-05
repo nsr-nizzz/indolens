@@ -25,6 +25,7 @@ export interface Destination {
 }
 
 const SPECIFIC_IMAGES: Record<number, string> = {
+  4: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Danau_Laut_Tawar_Takengon.jpg/1920px-Danau_Laut_Tawar_Takengon.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20201021055703',
   7: 'https://images.unsplash.com/photo-1601058497548-f247dfe349d6?auto=format&fit=crop&w=1200&q=85', // Danau Toba
   40: 'https://images.unsplash.com/photo-1555899434-94d1368aa7af?auto=format&fit=crop&w=1200&q=85', // Kota Tua Jakarta
   56: 'https://images.unsplash.com/photo-1596402184320-417e7178b2cd?auto=format&fit=crop&w=1200&q=85', // Candi Borobudur
