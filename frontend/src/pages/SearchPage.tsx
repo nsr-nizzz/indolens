@@ -36,7 +36,7 @@ export function SearchPage({
 }: SharedProps & { engine: IndolensIR }) {
   const params = new URLSearchParams(window.location.search)
   const initialMethod = params.get('method') === 'boolean' || params.get('type') ? 'boolean' : 'vsm'
-  const initialQuery = params.get('q') || (initialMethod === 'vsm' ? 'snorkeling terumbu karang' : '')
+  const initialQuery = params.get('q') || ''
 
   const [method, setMethod] = useState<'boolean' | 'vsm'>(initialMethod)
   const [query, setQuery] = useState(initialQuery)
@@ -244,7 +244,7 @@ export function SearchPage({
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Masukkan kata kunci wisata, misal: snorkeling terumbu karang raja ampat"
+                    placeholder="Masukkan kata kunci tempat wisata..."
                     aria-label="Query VSM"
                   />
                   <button type="submit">Hitung VSM</button>
