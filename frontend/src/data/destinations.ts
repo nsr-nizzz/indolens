@@ -1,4 +1,5 @@
 import rawDestinations from './rawDestinations.ts'
+import DESTINATION_IMAGES from './destinationImages'
 
 export type DestinationType =
   | 'alam'
@@ -73,9 +74,13 @@ export const destinations: Destination[] = (
 ).map((item) => {
   const pool = TYPE_IMAGE_POOL[item.type]
   const fallback = pool[item.id % pool.length]
+
   return {
     ...item,
-    image: SPECIFIC_IMAGES[item.id] ?? fallback,
+    image:
+      DESTINATION_IMAGES[item.id] ??
+      SPECIFIC_IMAGES[item.id] ??
+      fallback,
   }
 })
 
