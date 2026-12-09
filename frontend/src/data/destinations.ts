@@ -25,17 +25,6 @@ export interface Destination {
   image: string
 }
 
-const SPECIFIC_IMAGES: Record<number, string> = {
-  4: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Danau_Laut_Tawar_Takengon.jpg/1920px-Danau_Laut_Tawar_Takengon.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20201021055703',
-  7: 'https://images.unsplash.com/photo-1601058497548-f247dfe349d6?auto=format&fit=crop&w=1200&q=85', // Danau Toba
-  40: 'https://images.unsplash.com/photo-1555899434-94d1368aa7af?auto=format&fit=crop&w=1200&q=85', // Kota Tua Jakarta
-  56: 'https://images.unsplash.com/photo-1596402184320-417e7178b2cd?auto=format&fit=crop&w=1200&q=85', // Candi Borobudur
-  76: 'https://images.unsplash.com/photo-1588668214407-6ea9a6d8c272?auto=format&fit=crop&w=1200&q=85', // Gunung Bromo
-  88: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1200&q=85', // Nusa Penida
-  103: 'https://images.unsplash.com/photo-1577717903315-1691ae25ab3f?auto=format&fit=crop&w=1200&q=85', // Pantai Pink Lombok
-  143: 'https://images.unsplash.com/photo-1516690561799-46d8f74f9abf?auto=format&fit=crop&w=1200&q=85', // Raja Ampat
-}
-
 const TYPE_IMAGE_POOL: Record<DestinationType, string[]> = {
   alam: [
     'https://images.unsplash.com/photo-1601058497548-f247dfe349d6?auto=format&fit=crop&w=1200&q=85',
@@ -79,7 +68,6 @@ export const destinations: Destination[] = (
     ...item,
     image:
       DESTINATION_IMAGES[item.id] ??
-      SPECIFIC_IMAGES[item.id] ??
       fallback,
   }
 })
